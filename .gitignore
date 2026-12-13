@@ -1,0 +1,23 @@
+# GHC compiled files
+*.hi
+*.o
+*.dyn_hi
+*.dyn_o
+
+# GHCi
+.ghci_history
+
+# Profiling and coverage
+*.prof
+*.hp
+*.tix
+*.mix/
+
+# Build output
+dist/
+dist-newstyle/
+.stack-work/
+
+# Executables (adjust if you want to commit any)
+little-worlds
+Main
