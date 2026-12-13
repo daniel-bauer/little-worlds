@@ -1,6 +1,6 @@
 # Little Worlds
 
-An attempt at a small, declarative framework for modeling interactive worlds.
+An attempt at a small, declarative framework for modeling interactive worlds. Written in Haskell.
 
 The core idea is that world descriptions and states—including the general state of the world and the mental states of its inhabitants—are immutable. Player and NPC actions are modeled as side-effect-free state transitions.
 
