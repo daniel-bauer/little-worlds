@@ -3,6 +3,7 @@ module Game.Action (Action(..), execute, parseAction) where
 import Game.World 
 import Data.Char (toLower)
 import Data.List (find, intercalate)
+import qualified Data.Map.Strict as Map
 
 data Action
   = Look
@@ -16,42 +17,51 @@ data Action
 
 execute :: World -> GameState -> Action -> Either String (GameState, String)
 execute world state action =
-    case action of
+  case action of
 
-        Look ->
-          case currentRoom world state of
+    Look ->
+      case currentRoom world state of
+        Nothing ->
+          Left "You are not in a valid room."
+        Just room ->
+          case roomItemObjects world state (roomId room) of
             Nothing ->
-                Left "You are not in a valid room."
+              Left "The current room does not exist in the world."
+            Just roomItems ->
+              let 
+                itemText = case roomItems of
+                  [] -> ""
+                  _  -> "\n\nYou see:\n" ++
+                    unlines (map (\item -> "  " ++ itemName item) roomItems)
+                msg = description room ++ itemText
+              in Right (state, msg)
 
-            Just room ->
-                let roomItems = itemsInRoom world state (roomId room)
-                    itemText =
-                        case roomItems of
-                            [] -> ""
-                            _  -> "\n\nYou see:\n" ++
-                                  unlines (map (\item -> "  " ++ itemName item) roomItems)
-                    msg = description room ++ itemText
+    Inventory ->
+          case playerItemObjects world state of
+            Nothing ->
+                Left "Something went wrong while retrieving your inventory."
+            Just items ->
+                let 
+                    msg = case items of
+                        [] -> "Your inventory is empty."
+                        _  -> "You have: " ++
+                            intercalate ", " (map itemName items)
                 in Right (state, msg)
 
-        Inventory ->
-          case playerItems state of 
-            Nothing -> Left "Something went wrong while trying to retrieve player inventory."
-            Just items -> 
-              Right (state, "You have: " ++ intercalate "," items)
+    Move destination_s -> do
+        newState <- movePlayer world state destination_s
+        let 
+            msg = case currentRoom world newState of
+                    Just room -> roomName room
+                    Nothing -> "You are not currently in a valid room. Something went wrong."
+        Right (newState, msg)
 
-        Move destination_s -> do
-          newState <- movePlayer world state destination_s
-          let msg = case currentRoom world newState of
-                      Just room -> roomName room
-                      Nothing -> "You are not currently in a valid room. Something went wrong."
-          Right (newState, msg)
-
-        Take iid -> do
-          newState <- takeItemPlayer world state iid
-          let msg = "You picked up the " ++ iid ++ "."
-          Right (newState, msg)
-
-        _ -> Left "That action is not implemented yet."
+    Take iid -> do
+        newState <- takeItemPlayer world state iid
+        let msg = "You picked up the " ++ iid ++ "."
+        Right (newState, msg)
+    
+    _ -> Left "That action is not implemented yet."
 
 
 findDestination :: [Destination] -> String -> Maybe Destination 
@@ -73,12 +83,14 @@ moveCharacter world state cid destination_s =
 
                 Just destination ->
                     let newCharacterStates =
-                            map (\(charId, charState) ->
-                                if charId == cid
-                                then (charId, charState
-                                    { characterLocation = destRoomId destination })
-                                else (charId, charState)
-                            ) (characterStates state)
+                            Map.adjust
+                                (\charState ->
+                                    charState
+                                        { characterLocation = destRoomId destination }
+                                )
+                                cid
+                                (characterStates state)
+
                     in Right (state
                         { characterStates = newCharacterStates })
 
@@ -87,42 +99,51 @@ movePlayer world state destination_s =
     moveCharacter world state (playerCharacter state) destination_s
 
 takeItem :: World -> GameState -> CharacterId -> ItemId -> Either String GameState
-
 takeItem world state cid iid =
-    case find (\item -> itemId item == iid) (items world) of
+    case Map.lookup iid (items world) of
         Nothing ->
             Left "That item does not exist."
 
-        Just item ->
+        Just _ ->
             case characterRoom world state cid of
                 Nothing ->
                     Left "Character is not in a valid room."
 
                 Just room ->
-                    case lookup iid (itemLocations state) of
+                    case Map.lookup iid (itemLocations state) of
                         Nothing ->
                             Left "That item is not available."
 
                         Just location ->
                             if location /= roomId room
-                            then Left "That item is not here."
+                            then
+                                Left "That item is not here."
+
                             else
-                                let newLocations =
-                                        filter (\(itemId', _) -> itemId' /= iid)
-                                            (itemLocations state)
+                                let
+                                    newLocations =
+                                        Map.delete iid (itemLocations state)
+
+                                    newRoomItems =
+                                        Map.adjust
+                                            (filter (/= iid))
+                                            location
+                                            (roomItems state)
 
                                     newCharacterStates =
-                                        map (\(charId, charState) ->
-                                            if charId == cid
-                                            then (charId, charState
-                                                { characterInventory =
-                                                    iid : characterInventory charState
-                                                })
-                                            else (charId, charState)
-                                        ) (characterStates state)
+                                        Map.adjust
+                                            (\charState ->
+                                                charState
+                                                    { characterInventory =
+                                                        iid : characterInventory charState
+                                                    }
+                                            )
+                                            cid
+                                            (characterStates state)
 
                                 in Right (state
                                     { itemLocations = newLocations
+                                    , roomItems = newRoomItems
                                     , characterStates = newCharacterStates
                                     })
 

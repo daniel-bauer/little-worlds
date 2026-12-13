@@ -3,6 +3,7 @@ module Main where
 import Game.World
 import Game.Action
 import System.IO (hFlush, stdout)
+import qualified Data.Map as Map
 
 gameLoop :: World -> GameState -> IO ()
 gameLoop world state = do
@@ -31,33 +32,49 @@ gameLoop world state = do
 
 main :: IO ()
 main = do
-    let entrance = Room "entrance" "*Entrance Hall*" [Destination ["e", "east","dining","dining room"] "dining_room"] "You are standing in a grand entrance hall. To the east is the dining room."
-    let dining = Room "dining_room" "*Dining Room*" [Destination ["w","west","entrance hall"] "entrance"] "You are standing in a large dining room. To the west is the entrance hall."
+    let entrance = Room "entrance" "*Entrance Hall*"
+            [Destination ["e", "east", "dining", "dining room"] "dining_room"]
+            "You are standing in a grand entrance hall. To the east is the dining room."
 
+    let dining = Room "dining_room" "*Dining Room*"
+            [Destination ["w", "west", "entrance hall"] "entrance"]
+            "You are standing in a large dining room. To the west is the entrance hall."
 
-    let umbrella = Item "umbrella" "Umbrella" "A compact black umbrella, still wet."
+    let umbrella = Item "umbrella" "Umbrella"
+            "A compact black umbrella, still wet."
 
-    let rooms = [ entrance , dining ]
+    let rooms = Map.fromList
+            [ ("entrance", entrance)
+            , ("dining_room", dining)
+            ]
 
-    let items = [ umbrella ]
+    let items = Map.fromList
+            [ ("umbrella", umbrella)
+            ]
 
-    let player = Character "player" "Detective" "You are investigating a mysterious death."
+    let player = Character "player" "Detective"
+            "You are investigating a mysterious death."
 
     let world = World
             { rooms = rooms
-            , items = items 
-            , characters = [player]
-            }
+            , items = items
+            , characters = Map.fromList
+                [ ("player", player) ]
+            }   
     
     let initialState = GameState
             { playerCharacter = "player"
-            , characterStates =
+            , characterStates = Map.fromList
                 [ ("player", CharacterState
                     { characterLocation = "entrance"
                     , characterInventory = []
                     })
                 ]
-            , itemLocations = [("umbrella","entrance")]
+            , itemLocations = Map.fromList
+                [ ("umbrella", "entrance") ]
+            , roomItems = Map.fromList
+                [ ("entrance", ["umbrella"])
+                ]
             }
 
     case currentRoom world initialState of

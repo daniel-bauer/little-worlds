@@ -1,7 +1,8 @@
-module Game.World (GameElement(..), Room(..), Item(..), Character(..), CharacterState(..), World(..), GameState(..), Destination(..), RoomId, ItemId, CharacterId,  characterRoom, currentRoom, itemsInRoom, characterItems, playerItems) 
+module Game.World (GameElement(..), Room(..), Item(..), Character(..), CharacterState(..), World(..), GameState(..), Destination(..), RoomId, ItemId, CharacterId,  characterRoom, currentRoom, roomItemObjects, characterItemObjects, playerItemObjects) 
 where
 
 import Data.List (find)
+import qualified Data.Map.Strict as Map
 
 type RoomId = String
 type ItemId = String
@@ -53,59 +54,70 @@ data CharacterState = CharacterState
     , characterInventory :: [ItemId]
     } deriving (Show, Eq)
 
-
 instance GameElement Character where
     name = characterName
     elementDescription = characterDesc 
 
 data World = World 
-  { rooms   :: [Room]
-  , items   :: [Item]
-  , characters :: [Character]  
+  { rooms   :: Map.Map RoomId Room
+  , items   :: Map.Map ItemId Item
+  , characters :: Map.Map CharacterId Character  
   } deriving (Show, Eq)
 
 data GameState = GameState
   { playerCharacter :: CharacterId
-  , characterStates :: [(CharacterId, CharacterState)]
-  , itemLocations :: [(ItemId, RoomId)]
+  , characterStates :: Map.Map CharacterId CharacterState 
+  , itemLocations :: Map.Map ItemId RoomId
+  , roomItems :: Map.Map RoomId [ItemId]
   } deriving (Show, Eq)
-
 
 findCharacterState :: GameState -> CharacterId -> Maybe CharacterState
 findCharacterState state cid =
-    fmap snd ( 
-      find (\(id, _) -> id == cid) (characterStates state)
-    )
+    Map.lookup cid (characterStates state)
 
 characterRoom :: World -> GameState -> CharacterId -> Maybe Room
 characterRoom world state cid =
     case findCharacterState state cid of
         Nothing -> Nothing
         Just charState ->
-            let charLoc = characterLocation charState
-            in find (\room -> roomId room == charLoc) (rooms world)
+            Map.lookup (characterLocation charState) (rooms world)            
 
 currentRoom :: World -> GameState -> Maybe Room
 currentRoom world state =
   characterRoom world state (playerCharacter state) 
 
-itemsInRoom :: World -> GameState -> RoomId -> [Item]
+itemsInRoom :: World -> GameState -> RoomId -> Maybe [ItemId]
 itemsInRoom world state rid =
-    let itemIds =
-            [ iid
-            | (iid, location) <- itemLocations state
-            , location == rid
-            ]
-    in filter (\item -> itemId item `elem` itemIds) (items world)
+    case Map.lookup rid (rooms world) of 
+        Nothing -> Nothing
+        Just _ ->                      -- ensure the room exists
+            Just (Map.findWithDefault [] rid (roomItems state))
 
+roomItemObjects :: World -> GameState -> RoomId -> Maybe [Item]
+roomItemObjects world state rid =
+    case itemsInRoom world state rid of
+        Nothing -> Nothing
+        Just itemIds ->
+            traverse (\iid -> Map.lookup iid (items world)) itemIds
 
 characterItems :: GameState -> CharacterId -> Maybe [ItemId]
 characterItems state cid =
     fmap characterInventory (findCharacterState state cid)
 
+characterItemObjects :: World -> GameState -> CharacterId -> Maybe [Item]
+characterItemObjects world state cid =
+    case characterItems state cid of
+        Nothing -> Nothing
+        Just itemIds ->
+            traverse (\iid -> Map.lookup iid (items world)) itemIds
+
 playerItems :: GameState -> Maybe [ItemId]
 playerItems state =
     characterItems state (playerCharacter state)
+
+playerItemObjects :: World -> GameState -> Maybe [Item]
+playerItemObjects world state =
+    characterItemObjects world state (playerCharacter state)
 
 hasItem :: GameState -> CharacterId -> ItemId -> Bool
 hasItem state cid iid =
