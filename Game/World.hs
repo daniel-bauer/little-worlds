@@ -1,4 +1,4 @@
-module Game.World (GameElement(..), Room(..), Item(..), Character(..), CharacterState(..), World(..), GameState(..), Destination(..), RoomId, ItemId, CharacterId,  characterRoom, currentRoom, itemsInRoom) 
+module Game.World (GameElement(..), Room(..), Item(..), Character(..), CharacterState(..), World(..), GameState(..), Destination(..), RoomId, ItemId, CharacterId,  characterRoom, currentRoom, itemsInRoom, characterItems, playerItems) 
 where
 
 import Data.List (find)
@@ -97,3 +97,20 @@ itemsInRoom world state rid =
             , location == rid
             ]
     in filter (\item -> itemId item `elem` itemIds) (items world)
+
+
+characterItems :: GameState -> CharacterId -> Maybe [ItemId]
+characterItems state cid =
+    fmap characterInventory (findCharacterState state cid)
+
+playerItems :: GameState -> Maybe [ItemId]
+playerItems state =
+    characterItems state (playerCharacter state)
+
+hasItem :: GameState -> CharacterId -> ItemId -> Bool
+hasItem state cid iid =
+    maybe False (\items -> iid `elem` items) (characterItems state cid)
+
+playerHasItem :: GameState -> ItemId -> Bool
+playerHasItem state iid = 
+    maybe False (\items -> iid `elem` items) (playerItems state)

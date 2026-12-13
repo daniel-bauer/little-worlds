@@ -2,7 +2,7 @@ module Game.Action (Action(..), execute, parseAction) where
 
 import Game.World 
 import Data.Char (toLower)
-import Data.List (find)
+import Data.List (find, intercalate)
 
 data Action
   = Look
@@ -32,6 +32,12 @@ execute world state action =
                                   unlines (map (\item -> "  " ++ itemName item) roomItems)
                     msg = description room ++ itemText
                 in Right (state, msg)
+
+        Inventory ->
+          case playerItems state of 
+            Nothing -> Left "Something went wrong while trying to retrieve player inventory."
+            Just items -> 
+              Right (state, "You have: " ++ intercalate "," items)
 
         Move destination_s -> do
           newState <- movePlayer world state destination_s
@@ -130,7 +136,33 @@ parseAction :: String -> Either String Action
 parseAction input =
     case words (map toLower input) of
         ["look"]                -> Right Look
+        
+        --go--
         ["go", destination_s]   -> Right (Move destination_s)
+        ["east"]                -> Right (Move "east")
+        ["e"]                   -> Right (Move "east")
+        ["north"]               -> Right (Move "north")
+        ["n"]                   -> Right (Move "north")
+        ["south"]               -> Right (Move "south")
+        ["s"]                   -> Right (Move "south")
+        ["west"]                -> Right (Move "west")
+        ["w"]                   -> Right (Move "west")
+        ["northeast"]           -> Right (Move "northeast")
+        ["ne"]                  -> Right (Move "northeast")
+        ["southeast"]           -> Right (Move "southeast")
+        ["se"]                  -> Right (Move "southeast")
+        ["northwest"]           -> Right (Move "northwest")
+        ["nw"]                  -> Right (Move "northwest")
+        ["northeast"]           -> Right (Move "northeast")
+        ["ne"]                  -> Right (Move "northeast")
+        ["up"]                  -> Right (Move "up")
+        ["down"]                -> Right (Move "down")
+  
+        --inventory--
         ["take", item_id]       -> Right (Take item_id)
+        ["inventory"]           -> Right Inventory
+        ["inv"]                 -> Right Inventory
+    
+        --game--
         ["quit"]                -> Right Quit
         _                       -> Left "I don't understand that command."
