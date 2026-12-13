@@ -5,6 +5,10 @@ import Game.Action
 import Game.World
 import System.IO (hFlush, stdout)
 
+-- import the world definition. easy to swap for a different world/game
+import Worlds.Whodunit (world, initialState)
+
+-- the main game function (tail recursive)
 gameLoop :: World -> GameState -> IO ()
 gameLoop world state = do
   putStr "> "
@@ -26,77 +30,6 @@ gameLoop world state = do
           putStrLn msg
           gameLoop world newState
 
+-- Define world and run the game
 main :: IO ()
-main = do
-  let entrance =
-        Room
-          "entrance"
-          "*Entrance Hall*"
-          [Destination ["e", "east", "dining", "dining room"] "dining_room"]
-          "You are standing in a grand entrance hall. To the east is the dining room."
-
-  let dining =
-        Room
-          "dining_room"
-          "*Dining Room*"
-          [Destination ["w", "west", "entrance hall"] "entrance"]
-          "You are standing in a large dining room. To the west is the entrance hall."
-
-  let umbrella =
-        Item
-          "umbrella"
-          "Umbrella"
-          "A compact black umbrella, still wet."
-
-  let rooms =
-        Map.fromList
-          [ ("entrance", entrance),
-            ("dining_room", dining)
-          ]
-
-  let items =
-        Map.fromList
-          [ ("umbrella", umbrella)
-          ]
-
-  let player =
-        Character
-          "player"
-          "Detective"
-          "You are investigating a mysterious death."
-
-  let world =
-        World
-          { rooms = rooms,
-            items = items,
-            characters =
-              Map.fromList
-                [("player", player)]
-          }
-
-  let initialState =
-        GameState
-          { playerCharacter = "player",
-            characterStates =
-              Map.fromList
-                [ ( "player",
-                    CharacterState
-                      { characterLocation = "entrance",
-                        characterInventory = []
-                      }
-                  )
-                ],
-            itemLocations =
-              Map.fromList
-                [("umbrella", "entrance")],
-            roomItems =
-              Map.fromList
-                [ ("entrance", ["umbrella"])
-                ]
-          }
-
-  case currentRoom world initialState of
-    Just room -> putStrLn (description room)
-    Nothing -> putStrLn "Error: player is not in a valid room."
-
-  gameLoop world initialState
+main = gameLoop world initialState
