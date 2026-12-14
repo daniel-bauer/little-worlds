@@ -1,4 +1,4 @@
-module Game.Action (Action (..), execute, parseAction) where
+module Game.Action (Action (..), execute, executeCommand, executeOperation, parseAction) where
 
 import Data.Char (toLower)
 import Data.List (find, intercalate)
@@ -11,6 +11,7 @@ data Action
   | Take ItemId
   | Examine ItemId
   | Inventory
+  | RunCommand String
   | Quit
   deriving (Show, Eq)
 
@@ -54,6 +55,13 @@ execute world state action =
       newState <- takeItemPlayer world state iid
       let msg = "You picked up the " ++ iid ++ "."
       Right (newState, msg)
+    Examine iid -> 
+        case playerHasItemMaybe world state iid of
+                Nothing ->  Right (state, "You do not have this item.")
+                Just item -> Right(state, itemDesc item)
+    RunCommand command -> do
+        newState <- executeCommand world state command
+        Right (newState, "Done.")
     _ -> Left "That action is not implemented yet."
 
 findDestination :: [Destination] -> String -> Maybe Destination
@@ -146,6 +154,34 @@ takeItemPlayer ::
 takeItemPlayer world state iid =
   takeItem world state (playerCharacter state) iid
 
+
+executeOperation
+  :: GameState
+  -> Operation
+  -> Either String GameState
+
+executeOperation state (SetStateVariable sid value) =
+  setStateVariable state sid value
+
+executeCommand :: World -> GameState -> String -> Either String GameState
+executeCommand world state input =
+  case currentRoom world state of
+    Nothing ->
+      Left "Something is wrong. You are not in a valid room."
+
+    Just room ->
+      case find matches (roomCommands room) of
+        Nothing ->
+          Left "You cannot do that here."
+
+        Just command ->
+          executeOperation state (commandOperation command)
+  where
+    matches command =
+      map toLower input `elem`
+        map (map toLower) (commandAliases command)
+
+
 parseAction :: String -> Either String Action
 parseAction input =
   case words (map toLower input) of
@@ -174,6 +210,7 @@ parseAction input =
     ["take", item_id] -> Right (Take item_id)
     ["inventory"] -> Right Inventory
     ["inv"] -> Right Inventory
+    ["examine", item_id] -> Right (Examine item_id)
     -- game--
     ["quit"] -> Right Quit
-    _ -> Left "I don't understand that command."
+    _ -> Right (RunCommand (unwords (words (map toLower input))))
