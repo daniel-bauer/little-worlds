@@ -55,13 +55,13 @@ execute world state action =
       newState <- takeItemPlayer world state iid
       let msg = "You picked up the " ++ iid ++ "."
       Right (newState, msg)
-    Examine iid -> 
-        case playerHasItemMaybe world state iid of
-                Nothing ->  Right (state, "You do not have this item.")
-                Just item -> Right(state, itemDesc item)
+    Examine iid ->
+      case playerHasItemMaybe world state iid of
+        Nothing -> Right (state, "You do not have this item.")
+        Just item -> Right (state, itemDesc item)
     RunCommand command -> do
-        newState <- executeCommand world state command
-        Right (newState, "Done.")
+      newState <- executeCommand world state command
+      Right (newState, "Done.")
     _ -> Left "That action is not implemented yet."
 
 findDestination :: [Destination] -> String -> Maybe Destination
@@ -154,12 +154,10 @@ takeItemPlayer ::
 takeItemPlayer world state iid =
   takeItem world state (playerCharacter state) iid
 
-
-executeOperation
-  :: GameState
-  -> Operation
-  -> Either String GameState
-
+executeOperation ::
+  GameState ->
+  Operation ->
+  Either String GameState
 executeOperation state (SetStateVariable sid value) =
   setStateVariable state sid value
 
@@ -168,19 +166,16 @@ executeCommand world state input =
   case currentRoom world state of
     Nothing ->
       Left "Something is wrong. You are not in a valid room."
-
     Just room ->
       case find matches (roomCommands room) of
         Nothing ->
           Left "You cannot do that here."
-
         Just command ->
           executeOperation state (commandOperation command)
   where
     matches command =
-      map toLower input `elem`
-        map (map toLower) (commandAliases command)
-
+      map toLower input
+        `elem` map (map toLower) (commandAliases command)
 
 parseAction :: String -> Either String Action
 parseAction input =

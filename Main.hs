@@ -4,9 +4,8 @@ import qualified Data.Map as Map
 import Game.Action
 import Game.World
 import System.IO (hFlush, stdout)
-
 -- import the world definition. easy to swap for a different world/game
-import Worlds.Whodunit (world, initialState)
+import Worlds.Whodunit (initialState, world)
 
 -- the main game function (tail recursive)
 gameLoop :: World -> GameState -> IO ()

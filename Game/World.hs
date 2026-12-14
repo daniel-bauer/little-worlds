@@ -1,4 +1,4 @@
-module Game.World (GameElement (..), Room (..), Item (..), Character (..), CharacterState (..), World (..), GameState (..), Destination (..), StateVariable(..), Command(..), Operation(..), RoomId, ItemId, CharacterId, StateVariableId, characterRoom, currentRoom, roomItemObjects, characterItemObjects, playerItemObjects, playerHasItemMaybe, setStateVariable, getStateVariable) where
+module Game.World (GameElement (..), Room (..), Item (..), Character (..), CharacterState (..), World (..), GameState (..), Destination (..), StateVariable (..), Command (..), Operation (..), RoomId, ItemId, CharacterId, StateVariableId, characterRoom, currentRoom, roomItemObjects, characterItemObjects, playerItemObjects, playerHasItemMaybe, setStateVariable, getStateVariable) where
 
 import Data.List (find)
 import qualified Data.Map.Strict as Map
@@ -75,7 +75,6 @@ data StateVariable
   | StringValue String
   deriving (Show, Eq)
 
-
 data World = World
   { rooms :: Map.Map RoomId Room,
     items :: Map.Map ItemId Item,
@@ -148,8 +147,10 @@ hasItem state cid iid =
 -- Return the item object if the character has it, otherwise Nothing --
 hasItemMaybe :: World -> GameState -> CharacterId -> ItemId -> Maybe Item
 hasItemMaybe world state cid iid =
-    maybe Nothing (find (\item -> itemId item == iid))
-        (characterItemObjects world state cid)
+  maybe
+    Nothing
+    (find (\item -> itemId item == iid))
+    (characterItemObjects world state cid)
 
 playerHasItem :: GameState -> ItemId -> Bool
 playerHasItem state iid =
@@ -157,43 +158,45 @@ playerHasItem state iid =
 
 playerHasItemMaybe :: World -> GameState -> ItemId -> Maybe Item
 playerHasItemMaybe world state iid =
-    maybe Nothing (find (\item -> itemId item == iid))
-        (playerItemObjects world state)
+  maybe
+    Nothing
+    (find (\item -> itemId item == iid))
+    (playerItemObjects world state)
 
-
-getStateVariable
-  :: GameState
-  -> StateVariableId
-  -> Maybe StateVariable
+getStateVariable ::
+  GameState ->
+  StateVariableId ->
+  Maybe StateVariable
 getStateVariable state sid =
   Map.lookup sid (stateVariables state)
 
-setStateVariable
-  :: GameState
-  -> StateVariableId
-  -> StateVariable
-  -> Either String GameState
+setStateVariable ::
+  GameState ->
+  StateVariableId ->
+  StateVariable ->
+  Either String GameState
 setStateVariable state sid value =
   case Map.lookup sid (stateVariables state) of
     Nothing ->
       Left ("Unknown state variable: " ++ sid)
     Just oldValue ->
       if sameType oldValue value
-      then
-        Right state
-          { stateVariables = Map.insert sid value (stateVariables state) }
-      else
-        Left ("Incorrect value type for state variable: " ++ sid)
+        then
+          Right
+            state
+              { stateVariables = Map.insert sid value (stateVariables state)
+              }
+        else
+          Left ("Incorrect value type for state variable: " ++ sid)
   where
     sameType (BoolValue _) (BoolValue _) = True
     sameType (IntValue _) (IntValue _) = True
     sameType (StringValue _) (StringValue _) = True
     sameType _ _ = False
 
-
 data Command = Command
-  { commandAliases :: [String]
-  , commandOperation :: Operation
+  { commandAliases :: [String],
+    commandOperation :: Operation
   }
   deriving (Show, Eq)
 
