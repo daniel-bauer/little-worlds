@@ -15,6 +15,40 @@ data Action
   | Quit
   deriving (Show, Eq)
 
+examineTarget :: World -> GameState -> String -> Either String String
+examineTarget world state target =
+  case playerHasItemMaybe world state target of
+    Just item ->
+      Right (description state item)
+
+    Nothing ->
+      case currentRoom world state of
+        Nothing ->
+          Left "You are not in a valid room."
+
+        Just room ->
+          case roomItemObjects world state (roomId room) of
+            Nothing ->
+              Left "Could not retrieve room items."
+
+            Just items ->
+              case find ((== target) . itemId) items of
+                Just item ->
+                  Right (description state item)
+
+                Nothing ->
+                  let
+                    matches feature =
+                      map toLower target `elem`
+                        map (map toLower) (featureAliases feature)
+                  in
+                    case find matches (roomFeatures room) of
+                      Nothing ->
+                        Left "You don't see anything like that here."
+
+                      Just feature ->
+                        Right (description state feature)
+
 execute :: World -> GameState -> Action -> Either String (GameState, String)
 execute world state action =
   case action of
@@ -32,7 +66,7 @@ execute world state action =
                     _ ->
                       "\n\nYou see:\n"
                         ++ unlines (map (\item -> "  " ++ itemName item) roomItems)
-                  msg = description room ++ itemText
+                  msg = description state room ++ itemText
                in Right (state, msg)
     Inventory ->
       case playerItemObjects world state of
@@ -55,10 +89,9 @@ execute world state action =
       newState <- takeItemPlayer world state iid
       let msg = "You picked up the " ++ iid ++ "."
       Right (newState, msg)
-    Examine iid ->
-      case playerHasItemMaybe world state iid of
-        Nothing -> Right (state, "You do not have this item.")
-        Just item -> Right (state, itemDesc item)
+    Examine target -> do
+        msg <- examineTarget world state target
+        Right (state, msg)      
     RunCommand command -> do
       newState <- executeCommand world state command
       Right (newState, "Done.")
@@ -154,12 +187,6 @@ takeItemPlayer ::
 takeItemPlayer world state iid =
   takeItem world state (playerCharacter state) iid
 
-evaluateCondition :: GameState -> Condition -> Bool
-evaluateCondition state (StateVariableEquals sid value) =
-  getStateVariable state sid == Just value
-
-conditionsMet :: GameState -> [Condition] -> Bool
-conditionsMet state = all (evaluateCondition state) -- note: all returns True for empty list --
 
 executeOperation ::
   GameState ->
@@ -214,7 +241,7 @@ parseAction input =
     ["take", item_id] -> Right (Take item_id)
     ["inventory"] -> Right Inventory
     ["inv"] -> Right Inventory
-    ["examine", item_id] -> Right (Examine item_id)
+    "examine" : target -> Right (Examine (unwords target))
     -- game--
     ["quit"] -> Right Quit
     _ -> Right (RunCommand (unwords (words (map toLower input))))

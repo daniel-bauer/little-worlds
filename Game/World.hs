@@ -1,4 +1,19 @@
-module Game.World (GameElement (..), Room (..), Item (..), Character (..), CharacterState (..), World (..), GameState (..), Destination (..), StateVariable (..), Command (..), Operation (..), Condition(..), RoomId, ItemId, CharacterId, StateVariableId, characterRoom, currentRoom, roomItemObjects, characterItemObjects, playerItemObjects, playerHasItemMaybe, setStateVariable, getStateVariable) where
+module Game.World (GameElement (..), 
+                   Room (..), 
+                   Item (..), 
+                   Character (..), 
+                   Feature(..),
+                   CharacterState (..), 
+                   World (..), 
+                   GameState (..), 
+                   Destination (..), 
+                   StateVariable (..), 
+                   Command (..), 
+                   Operation (..), 
+                   Condition(..), 
+                   Description(..),                   RoomId, ItemId, CharacterId, StateVariableId,
+                   characterRoom, currentRoom, roomItemObjects, characterItemObjects, playerItemObjects, playerHasItemMaybe,
+                   setStateVariable, getStateVariable, evaluateCondition, conditionsMet) where
 
 import Data.List (find)
 import qualified Data.Map.Strict as Map
@@ -13,11 +28,11 @@ type StateVariableId = String
 
 class GameElement a where
   name :: a -> String
-  elementDescription :: a -> String
+  elementDescription :: a -> Description
 
-  description :: a -> String
-  description e =
-    name e ++ "\n" ++ elementDescription e
+  description :: GameState -> a -> String
+  description state e =
+    name e ++ "\n" ++ renderDescription state (elementDescription e)
 
 data Destination = Destination
   { aliases :: [String],
@@ -29,7 +44,8 @@ data Room = Room
   { roomId :: RoomId,
     roomName :: String,
     exits :: [Destination],
-    roomDesc :: String,
+    roomDesc :: Description,
+    roomFeatures :: [Feature],
     roomStateVariables :: [StateVariableId],
     roomCommands :: [Command]
   }
@@ -42,7 +58,7 @@ instance GameElement Room where
 data Item = Item
   { itemId :: ItemId,
     itemName :: String,
-    itemDesc :: String,
+    itemDesc :: Description,
     itemStateVariables :: [StateVariableId]
   }
   deriving (Show, Eq)
@@ -51,10 +67,20 @@ instance GameElement Item where
   name = itemName
   elementDescription = itemDesc
 
+data Feature = Feature
+  { featureId :: String,
+    featureAliases :: [String],
+    featureDesc :: Description
+  } deriving (Show, Eq)
+
+instance GameElement Feature where
+  name = featureId
+  elementDescription = featureDesc
+
 data Character = Character
   { characterId :: CharacterId,
     characterName :: String,
-    characterDesc :: String,
+    characterDesc :: Description,
     characterStateVariables :: [StateVariableId]
   }
   deriving (Show, Eq)
@@ -208,3 +234,31 @@ data Operation
 data Condition
   = StateVariableEquals StateVariableId StateVariable
   deriving (Show, Eq)
+
+evaluateCondition :: GameState -> Condition -> Bool
+evaluateCondition state (StateVariableEquals sid value) =
+  getStateVariable state sid == Just value
+
+conditionsMet :: GameState -> [Condition] -> Bool
+conditionsMet state = all (evaluateCondition state) -- note: all returns True for empty list --
+
+
+  -- a mini description language for room and item descriptions --
+data Description
+  = Text String
+  | Sequence [Description]
+  | Conditional Condition Description Description
+  deriving (Show, Eq)
+
+renderDescription :: GameState -> Description -> String
+
+renderDescription _ (Text text) = text -- just return the text -- 
+
+renderDescription state (Sequence parts) =
+  concatMap (renderDescription state) parts  -- render each sequence, then concat -- 
+
+renderDescription state (Conditional condition yesdesc nodesc) =
+  if evaluateCondition state condition
+    then renderDescription state yesdesc
+    else renderDescription state nodesc
+    
