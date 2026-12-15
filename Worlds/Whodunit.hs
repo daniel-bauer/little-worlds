@@ -16,18 +16,19 @@ world =
           "entrance"
           "*Entrance Hall*"
           [Destination ["e", "east", "dining", "dining room"] "dining_room"]
-            (Sequence
-              [ Text "You are standing in a grand entrance hall. "
-                , Conditional
+          ( Sequence
+              [ Text "You are standing in a grand entrance hall. ",
+                Conditional
                   (StateVariableEquals "front_door_closed" (BoolValue True))
                   (Text "The front door is closed.")
-                  (Text "The front door is standing open.")
-                , Text " To the east is the dining room."
-            ])
+                  (Text "The front door is standing open."),
+                Text " To the east is the dining room."
+              ]
+          )
           [(Feature "front_door" ["front door", "door", "wooden front door"] (Text "A heavy oak door with recessed panels and an iron lock."))]
           ["front_door_closed"]
-          [ Command ["close door", "close front door"] [StateVariableEquals "front_door_closed" (BoolValue False)] (SetStateVariable "front_door_closed" (BoolValue True))
-          , Command ["open door", "open front door"] [StateVariableEquals "front_door_closed" (BoolValue True)] (SetStateVariable "front_door_closed" (BoolValue False))
+          [ Command ["close door", "close front door"] [StateVariableEquals "front_door_closed" (BoolValue False)] (SetStateVariable "front_door_closed" (BoolValue True)),
+            Command ["open door", "open front door"] [StateVariableEquals "front_door_closed" (BoolValue True)] (SetStateVariable "front_door_closed" (BoolValue False))
           ]
 
       dining =

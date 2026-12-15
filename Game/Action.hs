@@ -20,34 +20,27 @@ examineTarget world state target =
   case playerHasItemMaybe world state target of
     Just item ->
       Right (description state item)
-
     Nothing ->
       case currentRoom world state of
         Nothing ->
           Left "You are not in a valid room."
-
         Just room ->
           case roomItemObjects world state (roomId room) of
             Nothing ->
               Left "Could not retrieve room items."
-
             Just items ->
               case find ((== target) . itemId) items of
                 Just item ->
                   Right (description state item)
-
                 Nothing ->
-                  let
-                    matches feature =
-                      map toLower target `elem`
-                        map (map toLower) (featureAliases feature)
-                  in
-                    case find matches (roomFeatures room) of
-                      Nothing ->
-                        Left "You don't see anything like that here."
-
-                      Just feature ->
-                        Right (description state feature)
+                  let matches feature =
+                        map toLower target
+                          `elem` map (map toLower) (featureAliases feature)
+                   in case find matches (roomFeatures room) of
+                        Nothing ->
+                          Left "You don't see anything like that here."
+                        Just feature ->
+                          Right (description state feature)
 
 execute :: World -> GameState -> Action -> Either String (GameState, String)
 execute world state action =
@@ -90,8 +83,8 @@ execute world state action =
       let msg = "You picked up the " ++ iid ++ "."
       Right (newState, msg)
     Examine target -> do
-        msg <- examineTarget world state target
-        Right (state, msg)      
+      msg <- examineTarget world state target
+      Right (state, msg)
     RunCommand command -> do
       newState <- executeCommand world state command
       Right (newState, "Done.")
@@ -186,7 +179,6 @@ takeItemPlayer ::
   Either String GameState
 takeItemPlayer world state iid =
   takeItem world state (playerCharacter state) iid
-
 
 executeOperation ::
   GameState ->

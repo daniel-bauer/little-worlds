@@ -1,19 +1,34 @@
-module Game.World (GameElement (..), 
-                   Room (..), 
-                   Item (..), 
-                   Character (..), 
-                   Feature(..),
-                   CharacterState (..), 
-                   World (..), 
-                   GameState (..), 
-                   Destination (..), 
-                   StateVariable (..), 
-                   Command (..), 
-                   Operation (..), 
-                   Condition(..), 
-                   Description(..),                   RoomId, ItemId, CharacterId, StateVariableId,
-                   characterRoom, currentRoom, roomItemObjects, characterItemObjects, playerItemObjects, playerHasItemMaybe,
-                   setStateVariable, getStateVariable, evaluateCondition, conditionsMet) where
+module Game.World
+  ( GameElement (..),
+    Room (..),
+    Item (..),
+    Character (..),
+    Feature (..),
+    CharacterState (..),
+    World (..),
+    GameState (..),
+    Destination (..),
+    StateVariable (..),
+    Command (..),
+    Operation (..),
+    Condition (..),
+    Description (..),
+    RoomId,
+    ItemId,
+    CharacterId,
+    StateVariableId,
+    characterRoom,
+    currentRoom,
+    roomItemObjects,
+    characterItemObjects,
+    playerItemObjects,
+    playerHasItemMaybe,
+    setStateVariable,
+    getStateVariable,
+    evaluateCondition,
+    conditionsMet,
+  )
+where
 
 import Data.List (find)
 import qualified Data.Map.Strict as Map
@@ -71,7 +86,8 @@ data Feature = Feature
   { featureId :: String,
     featureAliases :: [String],
     featureDesc :: Description
-  } deriving (Show, Eq)
+  }
+  deriving (Show, Eq)
 
 instance GameElement Feature where
   name = featureId
@@ -242,8 +258,7 @@ evaluateCondition state (StateVariableEquals sid value) =
 conditionsMet :: GameState -> [Condition] -> Bool
 conditionsMet state = all (evaluateCondition state) -- note: all returns True for empty list --
 
-
-  -- a mini description language for room and item descriptions --
+-- a mini description language for room and item descriptions --
 data Description
   = Text String
   | Sequence [Description]
@@ -251,14 +266,10 @@ data Description
   deriving (Show, Eq)
 
 renderDescription :: GameState -> Description -> String
-
-renderDescription _ (Text text) = text -- just return the text -- 
-
+renderDescription _ (Text text) = text -- just return the text --
 renderDescription state (Sequence parts) =
-  concatMap (renderDescription state) parts  -- render each sequence, then concat -- 
-
+  concatMap (renderDescription state) parts -- render each sequence, then concat --
 renderDescription state (Conditional condition yesdesc nodesc) =
   if evaluateCondition state condition
     then renderDescription state yesdesc
     else renderDescription state nodesc
-    
