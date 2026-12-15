@@ -154,6 +154,13 @@ takeItemPlayer ::
 takeItemPlayer world state iid =
   takeItem world state (playerCharacter state) iid
 
+evaluateCondition :: GameState -> Condition -> Bool
+evaluateCondition state (StateVariableEquals sid value) =
+  getStateVariable state sid == Just value
+
+conditionsMet :: GameState -> [Condition] -> Bool
+conditionsMet state = all (evaluateCondition state) -- note: all returns True for empty list --
+
 executeOperation ::
   GameState ->
   Operation ->
@@ -171,7 +178,9 @@ executeCommand world state input =
         Nothing ->
           Left "You cannot do that here."
         Just command ->
-          executeOperation state (commandOperation command)
+          if conditionsMet state (commandConditions command)
+            then executeOperation state (commandOperation command)
+            else Left "You cannot do this right now."
   where
     matches command =
       map toLower input

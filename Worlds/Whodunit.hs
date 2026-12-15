@@ -18,8 +18,9 @@ world =
           [Destination ["e", "east", "dining", "dining room"] "dining_room"]
           "You are standing in a grand entrance hall. To the east is the dining room."
           ["front_door_closed"]
-          [ Command ["close door", "close front door"] (SetStateVariable "front_door_closed" (BoolValue True)),
-            Command ["open door", "open front door"] (SetStateVariable "front_door_closed" (BoolValue False))
+
+          [ Command ["close door", "close front door"] [StateVariableEquals "front_door_closed" (BoolValue False)] (SetStateVariable "front_door_closed" (BoolValue True))
+          , Command ["open door", "open front door"] [StateVariableEquals "front_door_closed" (BoolValue True)] (SetStateVariable "front_door_closed" (BoolValue False))
           ]
 
       dining =

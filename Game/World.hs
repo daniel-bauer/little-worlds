@@ -1,4 +1,4 @@
-module Game.World (GameElement (..), Room (..), Item (..), Character (..), CharacterState (..), World (..), GameState (..), Destination (..), StateVariable (..), Command (..), Operation (..), RoomId, ItemId, CharacterId, StateVariableId, characterRoom, currentRoom, roomItemObjects, characterItemObjects, playerItemObjects, playerHasItemMaybe, setStateVariable, getStateVariable) where
+module Game.World (GameElement (..), Room (..), Item (..), Character (..), CharacterState (..), World (..), GameState (..), Destination (..), StateVariable (..), Command (..), Operation (..), Condition(..), RoomId, ItemId, CharacterId, StateVariableId, characterRoom, currentRoom, roomItemObjects, characterItemObjects, playerItemObjects, playerHasItemMaybe, setStateVariable, getStateVariable) where
 
 import Data.List (find)
 import qualified Data.Map.Strict as Map
@@ -196,10 +196,15 @@ setStateVariable state sid value =
 
 data Command = Command
   { commandAliases :: [String],
+    commandConditions :: [Condition],
     commandOperation :: Operation
   }
   deriving (Show, Eq)
 
 data Operation
   = SetStateVariable StateVariableId StateVariable
+  deriving (Show, Eq)
+
+data Condition
+  = StateVariableEquals StateVariableId StateVariable
   deriving (Show, Eq)
