@@ -13,20 +13,26 @@ module Game.World
     Operation (..),
     Condition (..),
     Description (..),
+    EntityId (..),
+    Instruction (..),
     RoomId,
     ItemId,
     CharacterId,
+    FeatureId,
     StateVariableId,
     characterRoom,
     currentRoom,
     roomItemObjects,
     characterItemObjects,
     playerItemObjects,
+    hasItemMaybe,
     playerHasItemMaybe,
+    charactersInRoom,
     setStateVariable,
     getStateVariable,
     evaluateCondition,
     conditionsMet,
+    
   )
 where
 
@@ -40,6 +46,14 @@ type ItemId = String
 type CharacterId = String
 
 type StateVariableId = String
+
+type FeatureId = String
+
+data EntityId
+  = ItemEntity ItemId
+  | FeatureEntity RoomId FeatureId
+  | CharacterEntity CharacterId
+  deriving (Show, Eq)
 
 class GameElement a where
   name :: a -> String
@@ -133,6 +147,19 @@ data GameState = GameState
   }
   deriving (Show, Eq)
 
+data Instruction
+  = Look CharacterId
+  | Inventory CharacterId
+  | Move CharacterId String
+  | Take CharacterId ItemId
+  | Examine CharacterId EntityId
+  | Open CharacterId EntityId
+  | Close CharacterId EntityId
+  | Use CharacterId ItemId EntityId
+  | Give CharacterId ItemId CharacterId
+  | Quit
+  deriving (Show, Eq)
+
 findCharacterState :: GameState -> CharacterId -> Maybe CharacterState
 findCharacterState state cid =
   Map.lookup cid (characterStates state)
@@ -204,6 +231,14 @@ playerHasItemMaybe world state iid =
     Nothing
     (find (\item -> itemId item == iid))
     (playerItemObjects world state)
+
+charactersInRoom :: World -> GameState -> RoomId -> [Character]
+charactersInRoom world state rid =
+  [ character
+    | (cid, charState) <- Map.toList (characterStates state),
+      characterLocation charState == rid,
+      Just character <- [Map.lookup cid (characters world)]
+  ]
 
 getStateVariable ::
   GameState ->

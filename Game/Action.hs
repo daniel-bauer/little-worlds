@@ -1,52 +1,70 @@
-module Game.Action (Action (..), execute, executeCommand, executeOperation, parseAction) where
+module Game.Action
+  ( Instruction (..),
+    execute,
+    executeCommand,
+    executeOperation,
+    parseInstruction,
+  )
+where
 
 import Data.Char (toLower)
 import Data.List (find, intercalate)
 import qualified Data.Map.Strict as Map
 import Game.World
 
-data Action
-  = Look
-  | Move String
-  | Take ItemId
-  | Examine ItemId
-  | Inventory
-  | RunCommand String
-  | Quit
-  deriving (Show, Eq)
-
-examineTarget :: World -> GameState -> String -> Either String String
-examineTarget world state target =
-  case playerHasItemMaybe world state target of
-    Just item ->
-      Right (description state item)
+examineTarget
+  :: World
+  -> GameState
+  -> CharacterId
+  -> EntityId
+  -> Either String String
+examineTarget world state cid target =
+  case characterRoom world state cid of
     Nothing ->
-      case currentRoom world state of
-        Nothing ->
-          Left "You are not in a valid room."
-        Just room ->
-          case roomItemObjects world state (roomId room) of
+      Left "You are not in a valid room."
+    Just room ->
+      case target of
+        ItemEntity iid ->
+          case hasItemMaybe world state cid iid of
+            Just item ->
+              Right (description state item)
             Nothing ->
-              Left "Could not retrieve room items."
-            Just items ->
-              case find ((== target) . itemId) items of
-                Just item ->
-                  Right (description state item)
+              case roomItemObjects world state (roomId room) of
                 Nothing ->
-                  let matches feature =
-                        map toLower target
-                          `elem` map (map toLower) (featureAliases feature)
-                   in case find matches (roomFeatures room) of
-                        Nothing ->
-                          Left "You don't see anything like that here."
-                        Just feature ->
-                          Right (description state feature)
+                  Left "Could not retrieve room items."
+                Just roomItems ->
+                  case find ((== iid) . itemId) roomItems of
+                    Just item ->
+                      Right (description state item)
+                    Nothing ->
+                      Left "You don't see anything like that here."
 
-execute :: World -> GameState -> Action -> Either String (GameState, String)
-execute world state action =
-  case action of
-    Look ->
-      case currentRoom world state of
+        FeatureEntity rid fid ->
+          if rid /= roomId room
+            then Left "You don't see anything like that here."
+            else
+              case find ((== fid) . featureId) (roomFeatures room) of
+                Just feature ->
+                  Right (description state feature)
+                Nothing ->
+                  Left "You don't see anything like that here."
+
+        CharacterEntity targetCid ->
+          case find
+            ((== targetCid) . characterId)
+            (charactersInRoom world state (roomId room))
+            of
+              Just character ->
+                Right (description state character)
+              Nothing ->
+                Left "You don't see anyone like that here."
+
+
+execute :: World -> GameState -> Instruction -> Either String (GameState, String)
+execute world state instruction =
+  case instruction of
+    Look cid ->
+      case characterRoom world state cid of
         Nothing ->
           Left "You are not in a valid room."
         Just room ->
@@ -61,8 +79,9 @@ execute world state action =
                         ++ unlines (map (\item -> "  " ++ itemName item) roomItems)
                   msg = description state room ++ itemText
                in Right (state, msg)
-    Inventory ->
-      case playerItemObjects world state of
+
+    Inventory cid ->
+      case characterItemObjects world state cid of
         Nothing ->
           Left "Something went wrong while retrieving your inventory."
         Just items ->
@@ -72,23 +91,37 @@ execute world state action =
                   "You have: "
                     ++ intercalate ", " (map itemName items)
            in Right (state, msg)
-    Move destination_s -> do
-      newState <- movePlayer world state destination_s
-      let msg = case currentRoom world newState of
+
+    Move cid destination -> do
+      newState <- moveCharacter world state cid destination
+      let msg = case characterRoom world newState cid of
             Just room -> roomName room
             Nothing -> "You are not currently in a valid room. Something went wrong."
       Right (newState, msg)
-    Take iid -> do
-      newState <- takeItemPlayer world state iid
-      let msg = "You picked up the " ++ iid ++ "."
-      Right (newState, msg)
-    Examine target -> do
-      msg <- examineTarget world state target
+
+    Take cid iid -> do
+      newState <- takeItem world state cid iid
+      Right (newState, "You picked up the " ++ iid ++ ".")
+
+    Examine cid target -> do
+      msg <- examineTarget world state cid target
       Right (state, msg)
-    RunCommand command -> do
-      newState <- executeCommand world state command
-      Right (newState, "Done.")
-    _ -> Left "That action is not implemented yet."
+
+    Open _ _ ->
+      Left "Open is not implemented yet."
+
+    Close _ _ ->
+      Left "Close is not implemented yet."
+
+    Use _ _ _ ->
+      Left "Use is not implemented yet."
+
+    Give _ _ _ ->
+      Left "Give is not implemented yet."
+
+    Quit ->
+      Left "Quit is not implemented yet."
+
 
 findDestination :: [Destination] -> String -> Maybe Destination
 findDestination destinations input =
@@ -205,35 +238,99 @@ executeCommand world state input =
       map toLower input
         `elem` map (map toLower) (commandAliases command)
 
-parseAction :: String -> Either String Action
-parseAction input =
+parseInstruction
+  :: World
+  -> GameState
+  -> CharacterId
+  -> String
+  -> Either String Instruction
+parseInstruction world state cid input =
   case words (map toLower input) of
-    ["look"] -> Right Look
-    -- go--
-    ["go", destination_s] -> Right (Move destination_s)
-    ["east"] -> Right (Move "east")
-    ["e"] -> Right (Move "east")
-    ["north"] -> Right (Move "north")
-    ["n"] -> Right (Move "north")
-    ["south"] -> Right (Move "south")
-    ["s"] -> Right (Move "south")
-    ["west"] -> Right (Move "west")
-    ["w"] -> Right (Move "west")
-    ["northeast"] -> Right (Move "northeast")
-    ["ne"] -> Right (Move "northeast")
-    ["southeast"] -> Right (Move "southeast")
-    ["se"] -> Right (Move "southeast")
-    ["northwest"] -> Right (Move "northwest")
-    ["nw"] -> Right (Move "northwest")
-    ["northeast"] -> Right (Move "northeast")
-    ["ne"] -> Right (Move "northeast")
-    ["up"] -> Right (Move "up")
-    ["down"] -> Right (Move "down")
-    -- inventory--
-    ["take", item_id] -> Right (Take item_id)
-    ["inventory"] -> Right Inventory
-    ["inv"] -> Right Inventory
-    "examine" : target -> Right (Examine (unwords target))
-    -- game--
-    ["quit"] -> Right Quit
-    _ -> Right (RunCommand (unwords (words (map toLower input))))
+    ["look"] ->
+      Right (Look cid)
+
+    -- movement
+    ["go", destination] -> move destination
+    ["east"] -> move "east"
+    ["e"] -> move "east"
+    ["north"] -> move "north"
+    ["n"] -> move "north"
+    ["south"] -> move "south"
+    ["s"] -> move "south"
+    ["west"] -> move "west"
+    ["w"] -> move "west"
+    ["northeast"] -> move "northeast"
+    ["ne"] -> move "northeast"
+    ["southeast"] -> move "southeast"
+    ["se"] -> move "southeast"
+    ["northwest"] -> move "northwest"
+    ["nw"] -> move "northwest"
+    ["southwest"] -> move "southwest"
+    ["sw"] -> move "southwest"
+    ["up"] -> move "up"
+    ["down"] -> move "down"
+
+    -- inventory and items
+    ["take", iid] ->
+      Right (Take cid iid)
+
+    ["inventory"] ->
+      Right (Inventory cid)
+
+    ["inv"] ->
+      Right (Inventory cid)
+
+    -- examination
+    "examine" : target ->
+      examine (unwords target)
+
+    "look" : target ->
+      examine (unwords target)
+
+    -- game
+    ["quit"] ->
+      Right Quit
+
+    _ ->
+      Left "I don't understand that instruction."
+
+  where
+    move destination =
+      Right (Move cid destination)
+
+    examine target =
+      case parseTarget world state cid target of
+        Nothing ->
+          Left "You don't see anything like that here."
+        Just entityId ->
+          Right (Examine cid entityId)
+
+
+parseTarget :: World -> GameState -> CharacterId -> String -> Maybe EntityId
+parseTarget world state cid input =
+  case characterRoom world state cid of
+    Nothing -> Nothing
+    Just room ->
+      let target = map toLower input
+          matches text = target == map toLower text
+       in case roomItemObjects world state (roomId room) of
+            Nothing -> Nothing
+            Just roomItems ->
+              case find (matches . itemName) roomItems of
+                Just item ->
+                  Just (ItemEntity (itemId item))
+                Nothing ->
+                  case find
+                    (\feature -> any matches (featureAliases feature))
+                    (roomFeatures room)
+                    of
+                      Just feature ->
+                        Just (FeatureEntity (roomId room) (featureId feature))
+                      Nothing ->
+                        case find
+                          (matches . characterName)
+                          (charactersInRoom world state (roomId room))
+                          of
+                            Just character ->
+                              Just (CharacterEntity (characterId character))
+                            Nothing -> Nothing

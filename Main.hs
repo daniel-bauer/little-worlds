@@ -14,14 +14,14 @@ gameLoop world state = do
   hFlush stdout
   input <- getLine
 
-  case parseAction input of
+  case parseInstruction world state (playerCharacter state) input of
     Left err -> do
       putStrLn err
       gameLoop world state
     Right Quit ->
       putStrLn "Goodbye!"
-    Right action ->
-      case execute world state action of
+    Right instruction ->
+      case execute world state instruction of
         Left err -> do
           putStrLn err
           gameLoop world state
