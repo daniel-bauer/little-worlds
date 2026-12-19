@@ -1,13 +1,11 @@
 module Main where
 
-import qualified Data.Map as Map
+import qualified Data.Map.Strict as Map
 import Game.Action
 import Game.World
 import System.IO (hFlush, stdout)
--- import the world definition. easy to swap for a different world/game
 import Worlds.Whodunit (initialState, world)
 
--- the main game function (tail recursive)
 gameLoop :: World -> GameState -> IO ()
 gameLoop world state = do
   putStr "> "
@@ -21,14 +19,28 @@ gameLoop world state = do
     Right Quit ->
       putStrLn "Goodbye!"
     Right instruction ->
-      case execute world state instruction of
-        Left err -> do
-          putStrLn err
-          gameLoop world state
-        Right (newState, msg) -> do
-          putStrLn msg
-          gameLoop world newState
+      case Map.lookup (playerCharacter state) (characterStates state) of
+        Nothing ->
+          putStrLn "Error: Player character not found."
+        Just characterState ->
+          let currentRoom = characterLocation characterState
+           in case execute world state currentRoom instruction of
+                Left err -> do
+                  putStrLn err
+                  gameLoop world state
+                Right (newState, msg) -> do
+                  putStrLn msg
+                  gameLoop world newState
 
--- Define world and run the game
 main :: IO ()
-main = gameLoop world initialState
+main =
+  case initialState of
+    Left err ->
+      putStrLn ("Error initializing game: " ++ err)
+    Right state -> do
+      case Map.lookup (playerStartingRoom world) (rooms world) of
+        Nothing ->
+          putStrLn "Error: Starting room not found."
+        Just room -> do
+          putStrLn (roomName room)
+          gameLoop world state

@@ -5,89 +5,190 @@ module Worlds.Whodunit
 where
 
 import qualified Data.Map.Strict as Map
+import Game.Action
 import Game.World
 
-world :: World
-frontDoorClosed :: StateVariable
-frontDoorClosed = BoolValue True
-world =
-  let entrance =
-        Room
-          "entrance"
-          "*Entrance Hall*"
-          [Destination ["e", "east", "dining", "dining room"] "dining_room"]
-          ( Sequence
-              [ Text "You are standing in a grand entrance hall. ",
-                Conditional
-                  (StateVariableEquals "front_door_closed" (BoolValue True))
-                  (Text "The front door is closed.")
-                  (Text "The front door is standing open."),
-                Text " To the east is the dining room."
-              ]
+toggleDoor :: StateVariableId -> String -> Operation
+toggleDoor stateVarId doorName =
+  IfElse
+    (VariableHasValue stateVarId (BoolValue False))
+    ( SequenceOperation
+        [ SetVariable stateVarId (BoolValue True),
+          Msg ("You open the " ++ doorName ++ ".")
+        ]
+    )
+    ( SequenceOperation
+        [ SetVariable stateVarId (BoolValue False),
+          Msg ("You close the " ++ doorName ++ ".")
+        ]
+    )
+
+-- The front door starts locked.
+-- Opening it is possible only after it has been unlocked.
+unlockFrontDoor :: Operation
+unlockFrontDoor =
+  IfElse
+    (CharacterHasItem "player" "brass_key")
+    ( SequenceOperation
+        [ SetVariable "front_door_locked" (BoolValue False),
+          Msg "You unlock the front door."
+        ]
+    )
+    (Msg "You don't have the key.")
+
+openFrontDoor :: Operation
+openFrontDoor =
+  IfElse
+    (VariableHasValue "front_door_locked" (BoolValue True))
+    (Msg "The front door is locked.")
+    (toggleDoor "front_door_state" "front door")
+
+frontDoor :: Feature
+frontDoor =
+  Feature
+    { featureId = "front_door",
+      featureAliases = ["front door", "door"],
+      featureDesc =
+        Conditional
+          (VariableHasValue "front_door_locked" (BoolValue True))
+          (DescriptionText "A sturdy front door. It is locked.")
+          ( Conditional
+              (VariableHasValue "front_door_state" (BoolValue True))
+              (DescriptionText "The front door is open.")
+              (DescriptionText "The front door is closed.")
+          ),
+      featureStateVariables =
+        ["front_door_locked", "front_door_state"],
+      featureOperations =
+        [ ( Use Any (Exact "brass_key") (Exact (FeatureEntity "front_door")),
+            unlockFrontDoor
+          ),
+          ( Open Any (Exact (FeatureEntity "front_door")),
+            openFrontDoor
+          ),
+          ( Close Any (Exact (FeatureEntity "front_door")),
+            toggleDoor "front_door_state" "front door"
           )
-          [(Feature "front_door" ["front door", "door", "wooden front door"] (Text "A heavy oak door with recessed panels and an iron lock."))]
-          ["front_door_closed"]
-          [ Command ["close door", "close front door"] [StateVariableEquals "front_door_closed" (BoolValue False)] (SetStateVariable "front_door_closed" (BoolValue True)),
-            Command ["open door", "open front door"] [StateVariableEquals "front_door_closed" (BoolValue True)] (SetStateVariable "front_door_closed" (BoolValue False))
-          ]
-
-      dining =
-        Room
-          "dining_room"
-          "*Dining Room*"
-          [Destination ["w", "west", "entrance hall"] "entrance"]
-          (Text "You are standing in a large dining room. There is a long dining table. To the west is the entrance hall.")
-          [(Feature "dining_table" ["dining table", "table", "long dining table"] (Text "A long oak dining table -- seats 12"))]
-          []
-          []
-
-      umbrella =
-        Item
-          "umbrella"
-          "Umbrella"
-          (Text "A compact black umbrella, still wet.")
-          []
-
-      player =
-        Character
-          "player"
-          "Detective"
-          (Text "You are investigating a mysterious death.")
-          []
-   in World
-        { rooms =
-            Map.fromList
-              [ ("entrance", entrance),
-                ("dining_room", dining)
-              ],
-          items =
-            Map.fromList
-              [("umbrella", umbrella)],
-          characters =
-            Map.fromList
-              [("player", player)]
-        }
-
-initialState :: GameState
-initialState =
-  GameState
-    { playerCharacter = "player",
-      characterStates =
-        Map.fromList
-          [ ( "player",
-              CharacterState
-                { characterLocation = "entrance",
-                  characterInventory = []
-                }
-            )
-          ],
-      itemLocations =
-        Map.fromList
-          [("umbrella", "entrance")],
-      roomItems =
-        Map.fromList
-          [("entrance", ["umbrella"])],
-      stateVariables =
-        Map.fromList
-          [("front_door_closed", frontDoorClosed)]
+        ]
     }
+
+diningTable :: Feature
+diningTable =
+  Feature
+    { featureId = "dining_table",
+      featureAliases = ["table", "dining table"],
+      featureDesc =
+        DescriptionText
+          "A large oak dining table. Its polished surface shows signs of years of use.",
+      featureStateVariables = [],
+      featureOperations = []
+    }
+
+brassKey :: Item
+brassKey =
+  Item
+    { itemId = "brass_key",
+      itemAliases = ["brass key", "key"],
+      itemDesc =
+        DescriptionText
+          "A small brass key, slightly tarnished with age.",
+      itemStateVariables = [],
+      itemOperations = []
+    }
+
+room1 :: Room
+room1 =
+  Room
+    { roomId = "room1",
+      roomName = "The Entrance Hall",
+      exits =
+        [ Destination
+            { aliases = ["west", "w"],
+              destRoomId = "room2",
+              destinationCondition = Nothing
+            },
+          Destination
+            { aliases = ["south", "s"],
+              destRoomId = "room3",
+              destinationCondition =
+                Just (VariableHasValue "front_door_state" (BoolValue True)),
+              destinationBlockedMessage = Just (DescriptionText "The door is closed.")
+            }
+        ],
+      roomDesc =
+        DescriptionText
+          "A quiet entrance hall. A front door stands to the south.",
+      roomFeatures = [frontDoor],
+      roomInitialItems = [],
+      roomStateVariables = [],
+      roomOperations = []
+    }
+
+room2 :: Room
+room2 =
+  Room
+    { roomId = "room2",
+      roomName = "The Dining Room",
+      exits =
+        [ Destination
+            { aliases = ["east", "e"],
+              destRoomId = "room1",
+              destinationCondition = Nothing,
+              destinationBlockedMessage = Nothing
+            }
+        ],
+      roomDesc =
+        DescriptionText
+          "A long dining table dominates the room.",
+      roomFeatures = [diningTable],
+      roomInitialItems = ["brass_key"],
+      roomStateVariables = [],
+      roomOperations = []
+    }
+
+room3 :: Room
+room3 =
+  Room
+    { roomId = "room3",
+      roomName = "The Patio",
+      exits =
+        [ Destination
+            { aliases = ["north", "n"],
+              destRoomId = "room1",
+              destinationCondition =
+                Just (VariableHasValue "front_door_state" (BoolValue True)),
+              destinationBlockedMessage = Nothing
+            }
+        ],
+      roomDesc =
+        DescriptionText "A stone patio lies outside the house.",
+      roomFeatures = [],
+      roomInitialItems = [],
+      roomStateVariables = [],
+      roomOperations = []
+    }
+
+world :: World
+world =
+  World
+    { rooms =
+        Map.fromList
+          [ (roomId room1, room1),
+            (roomId room2, room2),
+            (roomId room3, room3)
+          ],
+      items =
+        Map.fromList
+          [ (itemId brassKey, brassKey)
+          ],
+      characters = Map.empty,
+      stateVariableDefinitions =
+        Map.fromList
+          [ ("front_door_locked", BoolValue True),
+            ("front_door_state", BoolValue False)
+          ],
+      playerStartingRoom = roomId room1
+    }
+
+initialState :: Either String GameState
+initialState = makeInitialState world
